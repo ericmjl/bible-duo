@@ -1,0 +1,136 @@
+# Implementation plan
+
+S-001 only. One story per commit. The app is a SwiftUI iPhone target on iOS 27.1.
+
+## Project format
+
+`BibleDuoCore` is a Swift package at the repo root. `project.yml` (XcodeGen) describes a thin iOS app target that links that package.
+
+The package is Foundation only, so `swift test` runs on Linux. Duo layout stays in `App/` and first appears in S-004 and S-005. `project.yml` is the project file we review. The generated `BibleDuo.xcodeproj` stays untracked.
+
+```text
+Package.swift
+project.yml
+Sources/BibleDuoCore/
+App/
+Tests/BibleDuoCoreTests/
+test/
+text/bundle/
+tools/parse_usfm.py
+```
+
+On a Mac with Xcode 27.1:
+
+```bash
+brew install xcodegen
+xcodegen generate
+open BibleDuo.xcodeproj
+```
+
+Open the `.xcodeproj`, so Xcode builds the iPhone app. The package alone is the library and its tests.
+
+## Text bundle
+
+Commit the generated JSON. That is the offline text. The app reads files copied into the bundle.
+
+`text/eng-web_usfm.zip` and `text/usfm/` stay gitignored. The zip stores `*.usfm` at its root. Regenerate with `uv run` (this leaves system site-packages untouched):
+
+```bash
+curl -L -o text/eng-web_usfm.zip https://eBible.org/Scriptures/eng-web_usfm.zip
+mkdir -p text/usfm
+unzip -o text/eng-web_usfm.zip "*.usfm" -d text/usfm
+uv run python tools/parse_usfm.py \
+  --input-dir text/usfm \
+  --output-dir text/bundle
+```
+
+S-001 copies only `text/bundle/books/RUT.json` into the app. `books/PSA.json` stays in the repo so tests can check poetry indents. Commit the other books before S-003, with the command above and no `--only`. The reader then lists `old-testament` and `new-testament`. Deuterocanon files may be committed and stay off that list until you ask. Preface (`FRT`) and Glossary (`GLO`) stay out of the reader.
+
+## Data model
+
+Value types in `BibleDuoCore`. The book is immutable. Font size and place return a new value when they change.
+
+`Book`: `id`, `name`, `title`, `blocks`.
+
+`Block`: `id`, `kind` (`heading`, `paragraph`, `poetry`, `speaker`, `list`), `text` or poetry `lines` (`indent`, `text`), optional heading `level`, and `ref` (`chapter`, `verse`). `visibleText` is the strings a view may show. `ref` stays on the block for a later anchor. No view reads it.
+
+`PoetryIndent.leading(indent:)` is `indent * 16` points, with negatives clamped to 0. Levels 1, 2, and 3 stay distinct.
+
+## Reading place
+
+`ReadingPlace` is `bookID`, `blockID`, and `fraction` (0 at the first line of the block, 1 at the end). Non-finite fractions become 0. Values outside 0...1 clamp. Codable keys are those three names, so a stored place is a block anchor.
+
+The same value feeds every layout. S-006 rebuilds the layout, then:
+
+- Vertical scroll: bring that block near the top, then apply the fraction.
+- Cover notebook: open the page that contains the block.
+- Partially open spread: open the spread that contains the block, on the first page of that opening when the block would straddle a break.
+
+Pixel offsets stay out of the model. S-001 defines the type and tests it. The scroll opens at the top. S-002 stores one JSON `ReadingPlace` in `UserDefaults`. Font size already persists in S-001.
+
+## S-001 screen
+
+Always a vertical scroll of the book's blocks, in system serif. Headings scale with level (1 largest, 3 italic). Poetry keeps one line per row and the indent above. Speaker lines are italic. List lines take a small extra indent. Paragraphs are body text. Text is selectable. The column's max width is 640 points, centered when the screen is wider.
+
+The only control is a bottom bar with plain serif buttons, **Smaller** and **Larger**. Range 16...30, step 2, default 20. The button at either end disables. The size is `@AppStorage("fontSizePoints")` and survives a relaunch. There is no settings screen, search field, or book list.
+
+Pose stays on this vertical scroll until S-004 and S-005. Judge S-001 with the simulator fully open, in portrait.
+
+## Files
+
+| File | Role |
+| --- | --- |
+| `Package.swift` | Swift 6 library and tests |
+| `project.yml` | iOS 27.1 app, iPhone family, links the package, copies `RUT.json` |
+| `Sources/BibleDuoCore/Book.swift` | Book, block, ref, `visibleText` |
+| `Sources/BibleDuoCore/FontSize.swift` | Bounds, step, storage key |
+| `Sources/BibleDuoCore/ReadingPlace.swift` | Shared place |
+| `Sources/BibleDuoCore/PoetryIndent.swift` | Indent in points |
+| `App/BibleDuoApp.swift` | `@main`, loads Ruth, or shows "Unable to open Ruth." |
+| `App/BundledBook.swift` | `Bundle.main` resource `RUT.json` |
+| `App/ReadingView.swift` | Vertical scroll and previews |
+| `App/BlockText.swift` | One block, serif, poetry lines |
+| `App/FontSizeBar.swift` | Smaller and Larger |
+| `Tests/BibleDuoCoreTests/` | Swift Testing, no test classes |
+| `test/test_parse_usfm.py` | Parser fixture and the committed JSON |
+| `test/test_reader_surface.py` | App sources and `project.yml` |
+| `pyproject.toml` | `uv run pytest` |
+
+The app target sets `SWIFT_DEFAULT_ACTOR_ISOLATION` to `MainActor`. The library does not, so the value types stay usable from tests.
+
+## APIs
+
+S-001 uses ordinary SwiftUI: `ScrollView`, `LazyVStack`, `Text`, `Button`, `AppStorage`, `Font.system(design: .serif)`, `safeAreaInset`, `textSelection`. Those names are standard SwiftUI, so the Duo research notes do not list them.
+
+Confirmed Duo APIs, saved for later stories: `onHingeChange`, `DeviceHinge.status` (`.closed`, `.partiallyOpen`, `.fullyOpen`), `GeometryProxy.reservedRegions(kind: .division)` with the default options (active regions only), `ReservedRegion.frame`. Layout uses the region and the view's size. Hinge angle stays an interaction signal.
+
+Flagged and unused: the 0° / 180° reading of `DeviceHinge.angle` is [U] in `docs/research.md`. Reserved-region timing after the first layout pass is [U]. Tabletop is S-007 and waits for your yes. `CameraCaptureAccessory` and `sceneAccessory` stay out.
+
+## Commits
+
+1. **Document the S-001 build plan and the text bundle decision.** `docs/implementation-plan.md` and the decision in `docs/text-pipeline.md`.
+
+2. **Read Ruth as unnumbered paragraphs with a font-size control.** The files above, plus `README.md`, `.gitignore`, and the S-001 note in `docs/user-stories.md`. Status stays `doing` until the simulator checks pass.
+
+Later, still one story per commit: S-002 stores `ReadingPlace`. S-003 adds the book list and the 66-book bundle, and shows Psalm indents on screen. S-004 pages the main scene on the cover. S-005 pages around the active division, following Avoid the Crease. S-006 applies `ReadingPlace` after a pose change. S-007 is tabletop, after you confirm it.
+
+## Checks on Linux
+
+```bash
+uv run pytest
+swift test
+swift-format lint --recursive --strict Sources Tests App
+```
+
+`uv run pytest` covers the parser (footnotes, Strong's attributes, cross-references, poetry indents, `\nb`) and the committed Ruth and Psalms JSON. `swift test` decodes those files, checks `visibleText` for `\` and `strong=`, and checks font-size bounds, indent points, and `ReadingPlace` coding. The surface test rejects study controls and Duo calls in `App/`.
+
+## Checks on your Mac
+
+Xcode 27.1, scheme BibleDuo, iPhone Duo simulator, fully open, portrait.
+
+- Ruth scrolls vertically in a serif face. The headings "The Book of" and "Ruth" are visible.
+- The screen shows no chapter number, verse number, footnote, or study control.
+- Smaller and Larger are the only controls. The text reflows. Force-quit and relaunch: the size remains. At 16 and at 30, the matching button is disabled.
+- Fully open landscape, with no fold: the same vertical scroll, in a centered column.
+- The Poetry preview in `ReadingView.swift` shows indent levels 1 and 2 on separate lines. The installed app itself shows Ruth.
+- The running app has one scene. It does not register a camera capture accessory.

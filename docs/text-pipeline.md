@@ -114,11 +114,23 @@ Kinds: `heading`, `paragraph`, `poetry`, `speaker`, `list`. Block ids are stable
 
 Proof output now in the tree: `text/bundle/books/RUT.json` (44 blocks: 2 headings, 42 paragraphs) and `text/bundle/books/PSA.json` (398 blocks, including 253 poetry stanzas, headings such as “BOOK 1”, psalm superscriptions, and “Selah” kept in the line).
 
-## What to ship in the app
+## What the app ships
 
-Proposal, pending Eric:
+The generated JSON is the text the app ships. Commit it. The app reads that bundle offline.
 
-- Bundle the 66 Protestant books for version one. Keep the deuterocanonical JSON in the pipeline, but do not show those books until he says yes.
-- Omit Preface and Glossary from the reader.
-- Commit the parser and, later, the generated bundle. The raw USFM zip can stay in the repo as the source of truth, or be fetched in a documented step; it is about 3.1 MB.
-- Do not fork or ship the iPhone Duo examples app. That clone is only a reference, at `reference/`.
+`text/eng-web_usfm.zip` and `text/usfm/` stay gitignored. The zip stores `*.usfm` at its root (this copy is dated 24 Nov 2026). Regenerate with `uv run`, which leaves system site-packages untouched:
+
+```bash
+curl -L -o text/eng-web_usfm.zip https://eBible.org/Scriptures/eng-web_usfm.zip
+mkdir -p text/usfm
+unzip -o text/eng-web_usfm.zip "*.usfm" -d text/usfm
+uv run python tools/parse_usfm.py \
+  --input-dir text/usfm \
+  --output-dir text/bundle
+```
+
+S-001 copies only `text/bundle/books/RUT.json` into the app. `books/PSA.json` stays in the repo so tests can check poetry indents. Commit the other books before the book list (S-003), using the command above with no `--only`.
+
+The reader for version one lists books whose `section` is `old-testament` or `new-testament`. Deuterocanon JSON may be committed with that full bundle and stay off the list until you ask for it. Preface (`FRT`) and Glossary (`GLO`) stay out of the reader.
+
+The iPhone Duo examples app is a reference only. `reference/` stays gitignored.
