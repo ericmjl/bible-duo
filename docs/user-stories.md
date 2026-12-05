@@ -16,8 +16,10 @@ Acceptance:
 - [manual] There is no chapter number, verse number, footnote, or study control on screen.
 - [manual] The only setting is font size. Changing it reflows the text and stays in effect after I leave and come back.
 - [unit] The bundled Ruth JSON has no `\` markers and no `strong=` attributes in visible text.
-Status: todo
+Status: doing
 UX: See `docs/ux-design.md`, vertical-open mode. Surface: the reading view itself, plus one small font-size control.
+
+Linux: `uv run pytest` and `swift test` cover the unit line, font-size bounds, poetry indents, and `ReadingPlace`. The manual checks above still need the iPhone Duo simulator.
 
 ### S-002 Keep my place in a book after I leave the app
 As a reader, I close the app mid-Ruth and open it later. I am back at the same paragraph, at the same font size.

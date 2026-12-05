@@ -119,7 +119,7 @@ Later, still one story per commit: S-002 stores `ReadingPlace`. S-003 adds the b
 ```bash
 uv run pytest
 swift test
-swift-format lint --recursive --strict Sources Tests App
+swift-format lint --recursive --strict Package.swift Sources Tests App
 ```
 
 `uv run pytest` covers the parser (footnotes, Strong's attributes, cross-references, poetry indents, `\nb`) and the committed Ruth and Psalms JSON. `swift test` decodes those files, checks `visibleText` for `\` and `strong=`, and checks font-size bounds, indent points, and `ReadingPlace` coding. The surface test rejects study controls and Duo calls in `App/`.
