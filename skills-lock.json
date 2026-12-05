@@ -1,0 +1,47 @@
+{
+  "skills": {
+    "app-brief": {
+      "commit": "22dc792ea040a35270c219c669f626594267aa1f",
+      "computedHash": "ff888d9b7ccb60afeba1a916834580b190ca1ae65774254496fb57ae85e29947",
+      "skillPath": "skills/start/app-brief/SKILL.md",
+      "source": "daveebbelaar/bama",
+      "sourceType": "github"
+    },
+    "improve-loop": {
+      "commit": "22dc792ea040a35270c219c669f626594267aa1f",
+      "computedHash": "6d046883142ed50c7b3456783f00e4c589c8709fd08175acbf327c743855011d",
+      "skillPath": "skills/ship/improve-loop/SKILL.md",
+      "source": "daveebbelaar/bama",
+      "sourceType": "github"
+    },
+    "research": {
+      "commit": "22dc792ea040a35270c219c669f626594267aa1f",
+      "computedHash": "088d2303ad590d662f80f14f1fb33dea42679f556701c6b50a6265589eb0832a",
+      "skillPath": "skills/plan/research/SKILL.md",
+      "source": "daveebbelaar/bama",
+      "sourceType": "github"
+    },
+    "swift-swiftui": {
+      "commit": "22dc792ea040a35270c219c669f626594267aa1f",
+      "computedHash": "26b6e8506487902fb44c714e92304bbe7aa40f3a001b848cb1d9d777004c651a",
+      "skillPath": "skills/code/swift-swiftui/SKILL.md",
+      "source": "daveebbelaar/bama",
+      "sourceType": "github"
+    },
+    "user-stories": {
+      "commit": "22dc792ea040a35270c219c669f626594267aa1f",
+      "computedHash": "80773967953780631adc4fa0d629665a934c62621768adba275556a822c89d26",
+      "skillPath": "skills/plan/user-stories/SKILL.md",
+      "source": "daveebbelaar/bama",
+      "sourceType": "github"
+    },
+    "ux-design": {
+      "commit": "22dc792ea040a35270c219c669f626594267aa1f",
+      "computedHash": "34014ba40143d57b3b8420cfc7de5c28e69be9e2fc709276129acdb2b5449286",
+      "skillPath": "skills/design/ux-design/SKILL.md",
+      "source": "daveebbelaar/bama",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

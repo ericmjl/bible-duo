@@ -1,0 +1,35 @@
+{
+  "translation": "World English Bible Classic",
+  "edition": "2020 stable text",
+  "source": "https://eBible.org/Scriptures/eng-web_usfm.zip",
+  "source_dated": "2026-11-24",
+  "license": "Public Domain. “World English Bible” is a trademark of eBible.org. If the wording is changed, do not call the result the World English Bible.",
+  "license_url": "https://ebible.org/engwebp/copyright.htm",
+  "books": [
+    {
+      "id": "RUT",
+      "name": "Ruth",
+      "title": "The Book of Ruth",
+      "file": "books/RUT.json",
+      "section": "old-testament",
+      "block_count": 44,
+      "kinds": {
+        "heading": 2,
+        "paragraph": 42
+      }
+    },
+    {
+      "id": "PSA",
+      "name": "Psalms",
+      "title": "The Psalms",
+      "file": "books/PSA.json",
+      "section": "old-testament",
+      "block_count": 398,
+      "kinds": {
+        "heading": 144,
+        "poetry": 253,
+        "paragraph": 1
+      }
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+reference/
+text/usfm/
+text/eng-web_usfm.zip
+.DS_Store
+xcuserdata/
+DerivedData/
+.venv/
+__pycache__/
