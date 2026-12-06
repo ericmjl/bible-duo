@@ -83,22 +83,31 @@ public struct SpreadWindow: Equatable, Sendable {
 }
 
 public enum LineLayout {
-  public static let paragraphGap = 14.0
-  public static let lineGap = 2.0
-
-  public static func lay(book: Book, width: Double, measure: any LineMeasuring) -> [LaidLine] {
+  public static func lay(
+    book: Book,
+    width: Double,
+    measure: any LineMeasuring,
+    points: Double = Double(FontSize.defaultPoints)
+  ) -> [LaidLine] {
+    let scale = points / Double(FontSize.defaultPoints)
     var laid: [LaidLine] = []
+    var bodyStarted = false
     for block in book.blocks {
       let pieces = pieces(for: block, width: width, measure: measure)
+      let heading = block.kind == .heading
       let count = pieces.count
       for (index, piece) in pieces.enumerated() {
         let gap: Double
         if laid.isEmpty {
           gap = 0
-        } else if index == 0 {
-          gap = paragraphGap
+        } else if index > 0 {
+          gap = PageMetrics.lineGap * scale
+        } else if heading {
+          gap = PageMetrics.headingGap * scale
+        } else if !bodyStarted {
+          gap = PageMetrics.titleGap * scale
         } else {
-          gap = lineGap
+          gap = PageMetrics.paragraphGap * scale
         }
         let fraction = count <= 1 ? 0 : Double(index) / Double(count - 1)
         laid.append(
@@ -115,6 +124,9 @@ public enum LineLayout {
             isHeading: piece.isHeading
           )
         )
+      }
+      if !heading {
+        bodyStarted = true
       }
     }
     return laid
@@ -218,8 +230,13 @@ public enum LineLayout {
 }
 
 public enum PagePlanner {
-  /// Packs whole lines. A line that does not fit starts the next page, gap included.
-  public static func paginate(_ lines: [LaidLine], pageHeight: Double) -> [ReaderPage] {
+  /// Packs whole lines so a page fills its block. `openingDrop` applies only to the first page.
+  /// A paragraph may continue onto the next page. Only the last page may come up short.
+  public static func paginate(
+    _ lines: [LaidLine],
+    pageHeight: Double,
+    openingDrop: Double = 0
+  ) -> [ReaderPage] {
     var pages: [ReaderPage] = []
     var current: [LaidLine] = []
     var used = 0.0
@@ -230,13 +247,14 @@ public enum PagePlanner {
       used = 0
     }
     for line in lines {
-      let gap = current.isEmpty ? 0 : line.gapBefore
+      let opening = pages.isEmpty && current.isEmpty ? openingDrop : 0
+      let gap = current.isEmpty ? opening : line.gapBefore
       if !current.isEmpty && used + gap + line.height > pageHeight {
         flush()
       }
-      let appliedGap = current.isEmpty ? 0 : line.gapBefore
+      let applied = current.isEmpty ? (pages.isEmpty ? openingDrop : 0) : line.gapBefore
       current.append(line)
-      used += appliedGap + line.height
+      used += applied + line.height
     }
     flush()
     return pages

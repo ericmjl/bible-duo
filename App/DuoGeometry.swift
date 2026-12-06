@@ -6,6 +6,7 @@ func division(in proxy: GeometryProxy) -> DivisionBox? {
   let regions = proxy.reservedRegions(kind: .division, options: .includeInactive)
   guard let region = regions.first else { return nil }
   let frame = region.frame
+  let margins = region.margins
   return DivisionBox(
     frame: ViewBox(
       x: Double(frame.minX),
@@ -13,7 +14,13 @@ func division(in proxy: GeometryProxy) -> DivisionBox? {
       width: Double(frame.width),
       height: Double(frame.height)
     ),
-    isActive: region.isActive
+    isActive: region.isActive,
+    margins: BoxInsets(
+      top: Double(margins.top),
+      leading: Double(margins.leading),
+      bottom: Double(margins.bottom),
+      trailing: Double(margins.trailing)
+    )
   )
 }
 
@@ -27,4 +34,13 @@ func occlusionBoxes(in proxy: GeometryProxy) -> [ViewBox] {
       height: Double(frame.height)
     )
   }
+}
+
+func boxInsets(_ insets: EdgeInsets) -> BoxInsets {
+  BoxInsets(
+    top: Double(insets.top),
+    leading: Double(insets.leading),
+    bottom: Double(insets.bottom),
+    trailing: Double(insets.trailing)
+  )
 }

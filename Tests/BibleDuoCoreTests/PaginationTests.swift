@@ -71,6 +71,32 @@ private func line(
   #expect(pages[1].lines.map(\.id) == ["c"])
 }
 
+@Test func openingDropShortensOnlyTheFirstPage() {
+  let lines = (0..<6).map { index in
+    line("L\(index)", block: "B", fraction: Double(index) / 5)
+  }
+  let pages = PagePlanner.paginate(lines, pageHeight: 30, openingDrop: 10)
+  #expect(pages[0].lines.count == 2)
+  #expect(pages[1].lines.count == 3)
+}
+
+@Test func titleGapFollowsTheHeadings() {
+  let book = Book(
+    id: "RUT",
+    name: "Ruth",
+    title: "The Book of Ruth",
+    blocks: [
+      Block(
+        id: "H2", kind: .heading, text: "The Book of", level: 2, ref: VerseRef(chapter: 0, verse: 0)
+      ),
+      Block(id: "H1", kind: .heading, text: "Ruth", level: 1, ref: VerseRef(chapter: 0, verse: 0)),
+      Block(id: "P", kind: .paragraph, text: "In the days", ref: VerseRef(chapter: 1, verse: 1)),
+    ]
+  )
+  let laid = LineLayout.lay(book: book, width: 200, measure: measure)
+  #expect(laid.map(\.gapBefore) == [0, PageMetrics.headingGap, PageMetrics.titleGap])
+}
+
 @Test func paginationHonorsTheParagraphGap() {
   let lines = [
     line("a", block: "B1", fraction: 0),

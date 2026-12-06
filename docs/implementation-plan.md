@@ -75,11 +75,13 @@ Pixel offsets stay out of the model. S-002 stores one JSON `ReadingPlace` in `Us
 
 ## Screen
 
-System serif. Headings scale with level (1 largest, 3 italic). Poetry wraps each source line on its own and keeps the indent. Speaker lines are italic. List lines take a small extra indent. Paragraphs are body text. Text is selectable. Pages break on spaces, at line and paragraph boundaries, measured at the current font size.
+System serif. Headings scale with level (1 largest, 3 italic). Poetry wraps each source line on its own and keeps the indent. Speaker lines are italic. List lines take a small extra indent. Paragraphs are body text. Text is selectable. Pages break on spaces, at line and paragraph boundaries, measured at the current font size. A paragraph may continue onto the next page. The opening page drops the title down and leaves space under it.
 
-The only control is a bar with plain serif buttons, **Smaller** and **Larger**. Range 16...30, step 2, default 20. The button at either end disables. The size is `@AppStorage("fontSizePoints")` and survives a relaunch. There is no settings screen, search field, or book list. The bar is a sibling under the scroll, and on a spread it is reserved on both pages and shown only on the second, so it never covers the last line or the crease.
+Distances live in `PageMetrics`. At the default 20 pt they are: outer and inner margin 36, top and bottom 32, portrait side margin 28, measure cap 34 em, crease gap at most twice the outer margin. They scale with the font size. The app reads the safe area once (the geometry is full-bleed) and crops occlusions, then applies those margins. The division's own `margins` mark the fold inside the reserved frame, so a wide frame does not become a wide gutter.
 
-Pose comes from the view size and the division region. See `docs/ux-design.md`. Fully open portrait is the vertical scroll (column max width 640). Landscape, including tablet mode, is a side-by-side spread when the inactive division is present. Partially open portrait with a horizontal crease stacks the two pages. If the query returns no division, the reader scrolls.
+The only control is **Smaller** and **Larger**, hidden until a tap, then faded. Range 16...30, step 2, default 20. The button at either end disables. The size is `@AppStorage("fontSizePoints")` and survives a relaunch. There is no settings screen, search field, or book list, and no permanent bar.
+
+Pose comes from the view size and the division region. See `docs/ux-design.md`. Fully open portrait is the vertical scroll. Landscape, including tablet mode, is a side-by-side spread when the division is present. Partially open portrait with a horizontal crease stacks the two pages. If the query returns no division, the reader scrolls.
 
 ## Files
 
@@ -91,7 +93,8 @@ Pose comes from the view size and the division region. See `docs/ux-design.md`. 
 | `Sources/BibleDuoCore/FontSize.swift` | Bounds, step, storage key |
 | `Sources/BibleDuoCore/ReadingPlace.swift` | Shared place |
 | `Sources/BibleDuoCore/PoetryIndent.swift` | Indent in points |
-| `Sources/BibleDuoCore/Layout.swift` | Panes from the division; occlusion crop; top-of-scroll place |
+| `Sources/BibleDuoCore/PageMetrics.swift` | Margins, measure cap, title spacing |
+| `Sources/BibleDuoCore/Layout.swift` | Panes, mirrored page frames, column, top-of-scroll place |
 | `Sources/BibleDuoCore/Pagination.swift` | Word wrap, page pack, spread index, place mapping |
 | `App/BibleDuoApp.swift` | `@main`, loads Ruth, or shows "Unable to open Ruth." |
 | `App/BundledBook.swift` | Catalog, then `books/RUT.json` beside it |
@@ -99,10 +102,10 @@ Pose comes from the view size and the division region. See `docs/ux-design.md`. 
 | `App/ReaderScreen.swift` | Chooses scroll or spread from this layout pass |
 | `App/DuoGeometry.swift` | Reserved regions, including an inactive division |
 | `App/SerifMeasure.swift` | Core Text width and line height |
-| `App/VerticalReader.swift` | Scroll, then the font bar under it |
-| `App/SpreadReader.swift` | Two panes, one spread per swipe |
+| `App/VerticalReader.swift` | Portrait scroll, tap to show the font controls |
+| `App/SpreadReader.swift` | Two matching pages, one spread per swipe |
 | `App/LineText.swift` | One laid line |
-| `App/FontSizeBar.swift` | Smaller and Larger |
+| `App/FontSizeControls.swift` | Smaller and Larger, no divider |
 | `Tests/BibleDuoCoreTests/` | Swift Testing, no test classes |
 | `test/test_parse_usfm.py` | Parser fixture and the committed JSON |
 | `test/test_reader_surface.py` | App sources and `project.yml` |
@@ -112,7 +115,7 @@ The app target sets `SWIFT_DEFAULT_ACTOR_ISOLATION` to `MainActor`. The library 
 
 ## APIs
 
-Ordinary SwiftUI: `ScrollView`, `LazyVStack`, `Text`, `Button`, `AppStorage`, `Font.system(design: .serif)`, `textSelection`, `GeometryReader`. The font bar is a `VStack` sibling of the scroll. `safeAreaInset` covered the last line on iOS 27.2.
+Ordinary SwiftUI: `ScrollView`, `LazyVStack`, `Text`, `Button`, `AppStorage`, `Font.system(design: .serif)`, `textSelection`, `GeometryReader`, `safeAreaInsets`. The geometry ignores the safe area and the page math applies those insets once, then the book margins. `safeAreaInset` covered the last line on iOS 27.2, so there is no permanent bar.
 
 Layout reads, on every pass:
 
@@ -145,10 +148,10 @@ swift-format lint --recursive --strict Package.swift Sources Tests App
 
 Xcode 27.2, scheme BibleDuo, iPhone Duo simulator, iOS 27.2. Regenerate with `xcodegen generate` before you run.
 
-- Fully open, portrait: Ruth scrolls vertically in a serif face. The headings "The Book of" and "Ruth" are visible. The last line clears the Smaller/Larger bar.
+- Fully open, portrait: Ruth scrolls vertically. "The Book of" and "Ruth" start a little down the page, with space before the first paragraph. No bar is on screen until you tap. The side margins are comfortable, and a wide window does not stretch the line past a readable measure.
 - The screen shows no chapter number, verse number, footnote, or study control.
-- Smaller and Larger are the only controls. The text reflows. Force-quit and relaunch: the size remains. At 16 and at 30, the matching button is disabled.
-- Fully open landscape: two pages, one on each side of the vertical division, with no text on the crease. The font bar is not on the crease.
+- A tap shows Smaller and Larger. They fade. The text reflows. Force-quit and relaunch: the size remains. At 16 and at 30, the matching button is disabled.
+- Fully open landscape: two pages with matching top and bottom, a gutter about twice the outer margin, and clear space at the outer edges, including beside the status bar. Nothing sits on the crease. Smaller is at the bottom of the left page and Larger at the bottom of the right, and only after a tap.
 - Partially open landscape: the same side-by-side spread around the active crease.
 - Partially open portrait: one page on the top half, the next on the bottom, crease band empty. A vertical swipe moves one spread.
 - A horizontal swipe on a side-by-side spread moves one spread. Rotate back to fully open portrait: the same block is near the top of the scroll.
