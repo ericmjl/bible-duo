@@ -16,8 +16,10 @@ Acceptance:
 - [manual] There is no chapter number, verse number, footnote, or study control on screen.
 - [manual] The only setting is font size. Changing it reflows the text and stays in effect after I leave and come back.
 - [unit] The bundled Ruth JSON has no `\` markers and no `strong=` attributes in visible text.
-Status: todo
+Status: doing
 UX: See `docs/ux-design.md`, vertical-open mode. Surface: the reading view itself, plus one small font-size control.
+
+Linux: `uv run pytest` and `swift test` cover the unit line, font-size bounds, poetry indents, and `ReadingPlace`. The manual checks above still need the iPhone Duo simulator.
 
 ### S-002 Keep my place in a book after I leave the app
 As a reader, I close the app mid-Ruth and open it later. I am back at the same paragraph, at the same font size.
@@ -49,17 +51,17 @@ Acceptance:
 - [manual] One page of text is visible. A swipe or tap shows the next or previous page.
 - [manual] No text is clipped by the vertical bar or the safe area.
 - [manual] Chapter and verse numbers are still hidden.
-Status: todo
+Status: doing
 UX: See `docs/ux-design.md`, cover mode.
 
 ### S-005 Read on the partially open inner display without text in the fold
 As a reader, I open the device part way, like a book, and read in a horizontal paged scroll. Text stays out of the crease.
 Depends: S-004
 Acceptance:
-- [manual] Layout uses the *active* `.division` reserved region (the “Avoid the Crease” pattern), not the hinge angle.
+- [manual] Layout uses `reservedRegions(kind: .division, options: .includeInactive)`, not the hinge angle.
 - [manual] With a vertical fold, a page sits on each side of the fold. No word crosses the reserved frame.
-- [manual] I can page horizontally to later text.
-- [manual] Fully opening the device leaves this two-page split; the app does not keep paging around an inactive fold.
+- [manual] I can page horizontally, one spread at a time.
+- [manual] Fully open portrait returns to the vertical scroll. Fully open landscape keeps a spread around the inactive division.
 Status: todo
 UX: See `docs/ux-design.md`, partially-open mode.
 
@@ -81,7 +83,7 @@ Acceptance:
 - [manual] Follows the product choice in `docs/ux-design.md` (default proposal: two stacked pages, same as Avoid the Crease’s horizontal-fold branch).
 - [manual] Text does not sit in the active division region.
 Status: todo
-Note: Confirm this with Eric before building. If version one ignores tabletop and only handles the book fold plus cover and portrait, drop this story.
+Note: Stacked pages for an active horizontal crease are in the reader, as a vertical slide. The cover notebook is in the reader for a portrait view with no division. The simulator still has to confirm both poses.
 
 ## Later
 

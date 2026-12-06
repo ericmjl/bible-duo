@@ -6,3 +6,8 @@ xcuserdata/
 DerivedData/
 .venv/
 __pycache__/
+.build/
+.swiftpm/
+*.xcodeproj
+*.xcworkspace
+Package.resolved
