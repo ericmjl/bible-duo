@@ -6,7 +6,7 @@ S-001 only. One story per commit. The app is a SwiftUI iPhone target on iOS 27.1
 
 `BibleDuoCore` is a Swift package at the repo root. `project.yml` (XcodeGen) describes a thin iOS app target that links that package.
 
-The package is Foundation only, so `swift test` runs on Linux. Duo layout stays in `App/` and first appears in S-004 and S-005. `project.yml` is the project file we review. The generated `BibleDuo.xcodeproj` stays untracked.
+The package is Foundation only, so `swift test` runs on Linux. Page breaks, pane frames, and place mapping live in `BibleDuoCore`. The app reads reserved regions and measures the serif with Core Text. `project.yml` is the project file we review. The generated `BibleDuo.xcodeproj` stays untracked.
 
 ```text
 Package.swift
@@ -66,36 +66,42 @@ Value types in `BibleDuoCore`. The book is immutable. Font size and place return
 
 `ReadingPlace` is `bookID`, `blockID`, and `fraction` (0 at the first line of the block, 1 at the end). Non-finite fractions become 0. Values outside 0...1 clamp. Codable keys are those three names, so a stored place is a block anchor.
 
-The same value feeds every layout. S-006 rebuilds the layout, then:
+The same value feeds every layout. The reader holds it in memory. A pose change rebuilds the pages, then:
 
-- Vertical scroll: bring that block near the top, then apply the fraction.
-- Cover notebook: open the page that contains the block.
-- Partially open spread: open the spread that contains the block, on the first page of that opening when the block would straddle a break.
+- Vertical scroll: bring the line at that fraction near the top.
+- Spread: open the spread that contains that line. Turning a spread stores the first line of the new opening.
 
-Pixel offsets stay out of the model. S-001 defines the type and tests it. The scroll opens at the top. S-002 stores one JSON `ReadingPlace` in `UserDefaults`. Font size already persists in S-001.
+Pixel offsets stay out of the model. S-002 stores one JSON `ReadingPlace` in `UserDefaults`. Font size already persists in S-001. The cover notebook (S-004) is not built yet; a closed device has no division, so it keeps the vertical scroll.
 
-## S-001 screen
+## Screen
 
-Always a vertical scroll of the book's blocks, in system serif. Headings scale with level (1 largest, 3 italic). Poetry keeps one line per row and the indent above. Speaker lines are italic. List lines take a small extra indent. Paragraphs are body text. Text is selectable. The column's max width is 640 points, centered when the screen is wider.
+System serif. Headings scale with level (1 largest, 3 italic). Poetry wraps each source line on its own and keeps the indent. Speaker lines are italic. List lines take a small extra indent. Paragraphs are body text. Text is selectable. Pages break on spaces, at line and paragraph boundaries, measured at the current font size.
 
-The only control is a bottom bar with plain serif buttons, **Smaller** and **Larger**. Range 16...30, step 2, default 20. The button at either end disables. The size is `@AppStorage("fontSizePoints")` and survives a relaunch. There is no settings screen, search field, or book list.
+The only control is a bar with plain serif buttons, **Smaller** and **Larger**. Range 16...30, step 2, default 20. The button at either end disables. The size is `@AppStorage("fontSizePoints")` and survives a relaunch. There is no settings screen, search field, or book list. The bar is a sibling under the scroll, and on a spread it is reserved on both pages and shown only on the second, so it never covers the last line or the crease.
 
-Pose stays on this vertical scroll until S-004 and S-005. Judge S-001 with the simulator fully open, in portrait.
+Pose comes from the view size and the division region. See `docs/ux-design.md`. Fully open portrait is the vertical scroll (column max width 640). Landscape, including tablet mode, is a side-by-side spread when the inactive division is present. Partially open portrait with a horizontal crease stacks the two pages. If the query returns no division, the reader scrolls.
 
 ## Files
 
 | File | Role |
 | --- | --- |
 | `Package.swift` | Swift 6 library and tests |
-| `project.yml` | iOS 27.1 app, iPhone family, links the package, copies `RUT.json` |
+| `project.yml` | iOS 27.1 app, iPhone family, links the package, folder-references `text/bundle` |
 | `Sources/BibleDuoCore/Book.swift` | Book, block, ref, `visibleText` |
 | `Sources/BibleDuoCore/FontSize.swift` | Bounds, step, storage key |
 | `Sources/BibleDuoCore/ReadingPlace.swift` | Shared place |
 | `Sources/BibleDuoCore/PoetryIndent.swift` | Indent in points |
+| `Sources/BibleDuoCore/Layout.swift` | Panes from the division; occlusion crop; top-of-scroll place |
+| `Sources/BibleDuoCore/Pagination.swift` | Word wrap, page pack, spread index, place mapping |
 | `App/BibleDuoApp.swift` | `@main`, loads Ruth, or shows "Unable to open Ruth." |
-| `App/BundledBook.swift` | `Bundle.main` resource `RUT.json` |
-| `App/ReadingView.swift` | Vertical scroll and previews |
-| `App/BlockText.swift` | One block, serif, poetry lines |
+| `App/BundledBook.swift` | Catalog, then `books/RUT.json` beside it |
+| `App/ReadingView.swift` | Place, font size, previews |
+| `App/ReaderScreen.swift` | Chooses scroll or spread from this layout pass |
+| `App/DuoGeometry.swift` | Reserved regions, including an inactive division |
+| `App/SerifMeasure.swift` | Core Text width and line height |
+| `App/VerticalReader.swift` | Scroll, then the font bar under it |
+| `App/SpreadReader.swift` | Two panes, one spread per swipe |
+| `App/LineText.swift` | One laid line |
 | `App/FontSizeBar.swift` | Smaller and Larger |
 | `Tests/BibleDuoCoreTests/` | Swift Testing, no test classes |
 | `test/test_parse_usfm.py` | Parser fixture and the committed JSON |
@@ -106,11 +112,16 @@ The app target sets `SWIFT_DEFAULT_ACTOR_ISOLATION` to `MainActor`. The library 
 
 ## APIs
 
-S-001 uses ordinary SwiftUI: `ScrollView`, `LazyVStack`, `Text`, `Button`, `AppStorage`, `Font.system(design: .serif)`, `safeAreaInset`, `textSelection`. Those names are standard SwiftUI, so the Duo research notes do not list them.
+Ordinary SwiftUI: `ScrollView`, `LazyVStack`, `Text`, `Button`, `AppStorage`, `Font.system(design: .serif)`, `textSelection`, `GeometryReader`. The font bar is a `VStack` sibling of the scroll. `safeAreaInset` covered the last line on iOS 27.2.
 
-Confirmed Duo APIs, saved for later stories: `onHingeChange`, `DeviceHinge.status` (`.closed`, `.partiallyOpen`, `.fullyOpen`), `GeometryProxy.reservedRegions(kind: .division)` with the default options (active regions only), `ReservedRegion.frame`. Layout uses the region and the view's size. Hinge angle stays an interaction signal.
+Layout reads, on every pass:
 
-Flagged and unused: the 0° / 180° reading of `DeviceHinge.angle` is [U] in `docs/research.md`. Reserved-region timing after the first layout pass is [U]. Tabletop is S-007 and waits for your yes. `CameraCaptureAccessory` and `sceneAccessory` stay out.
+- `proxy.reservedRegions(kind: .division, options: .includeInactive)`
+- `proxy.reservedRegions(kind: .occlusion)`
+
+`ReservedRegion.frame` and `isActive` decide the panes. The hinge angle is not an input. `onHingeChange` and `DeviceHinge` stay unused. `CameraCaptureAccessory` and `sceneAccessory` stay out.
+
+Flagged and unused: the 0° / 180° reading of `DeviceHinge.angle` is [U] in `docs/research.md`. Reserved-region timing after the first layout pass is [U]. The exact fold width is [U]; the reader uses the frame the system returns and does not hardcode a gap. If a fully open landscape simulator returns no division at all, the reader falls back to the vertical scroll.
 
 ## Commits
 
@@ -118,7 +129,7 @@ Flagged and unused: the 0° / 180° reading of `DeviceHinge.angle` is [U] in `do
 
 2. **Read Ruth as unnumbered paragraphs with a font-size control.** The files above, plus `README.md`, `.gitignore`, and the S-001 note in `docs/user-stories.md`. Status stays `doing` until the simulator checks pass.
 
-Later, still one story per commit: S-002 stores `ReadingPlace`. S-003 adds the book list and the 66-book bundle, and shows Psalm indents on screen. S-004 pages the main scene on the cover. S-005 pages around the active division, following Avoid the Crease. S-006 applies `ReadingPlace` after a pose change. S-007 is tabletop, after you confirm it.
+The inner-display spread (side by side, and stacked when the crease is horizontal) is in this build, including fully open landscape. Still later, one story per commit: S-002 stores `ReadingPlace`. S-003 adds the book list and the 66-book bundle. S-004 pages the cover as a notebook. S-006 is the cover half of place-keeping; the inner poses already keep the in-session place.
 
 ## Checks on Linux
 
@@ -128,15 +139,20 @@ swift test
 swift-format lint --recursive --strict Package.swift Sources Tests App
 ```
 
-`uv run pytest` covers the parser (footnotes, Strong's attributes, cross-references, poetry indents, `\nb`) and the committed Ruth and Psalms JSON. `swift test` decodes those files, checks `visibleText` for `\` and `strong=`, and checks font-size bounds, indent points, and `ReadingPlace` coding. The surface test rejects study controls and Duo calls in `App/`.
+`uv run pytest` covers the parser, the committed Ruth and Psalms JSON, the `project.yml` folder reference, and a fixture `.app` that must contain `bundle/catalog.json` and `bundle/books/RUT.json`. `swift test` covers decode, font size, indent, `ReadingPlace`, the four pose mappings, word wrap, page breaks, and spread-to-place mapping. The surface test requires the two `reservedRegions` calls and rejects hinge-angle layout and study controls.
 
 ## Checks on your Mac
 
-Xcode 27.1, scheme BibleDuo, iPhone Duo simulator, fully open, portrait.
+Xcode 27.2, scheme BibleDuo, iPhone Duo simulator, iOS 27.2. Regenerate with `xcodegen generate` before you run.
 
-- Ruth scrolls vertically in a serif face. The headings "The Book of" and "Ruth" are visible.
+- Fully open, portrait: Ruth scrolls vertically in a serif face. The headings "The Book of" and "Ruth" are visible. The last line clears the Smaller/Larger bar.
 - The screen shows no chapter number, verse number, footnote, or study control.
 - Smaller and Larger are the only controls. The text reflows. Force-quit and relaunch: the size remains. At 16 and at 30, the matching button is disabled.
-- Fully open landscape, with no fold: the same vertical scroll, in a centered column.
+- Fully open landscape: two pages, one on each side of the vertical division, with no text on the crease. The font bar is not on the crease.
+- Partially open landscape: the same side-by-side spread around the active crease.
+- Partially open portrait: one page on the top half, the next on the bottom, crease band empty. A vertical swipe moves one spread.
+- A horizontal swipe on a side-by-side spread moves one spread. Rotate back to fully open portrait: the same block is near the top of the scroll.
+- If the app says "Unable to open Ruth.", run `uv run python tools/check_app_resources.py` on the built `.app`. It should contain `bundle/catalog.json` and `bundle/books/RUT.json`.
 - The Poetry preview in `ReadingView.swift` shows indent levels 1 and 2 on separate lines. The installed app itself shows Ruth.
 - The running app has one scene. It does not register a camera capture accessory.
+- If fully open landscape stays one column, the simulator returned no division. The reader does not invent a crease.

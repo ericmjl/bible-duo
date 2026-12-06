@@ -1,35 +1,20 @@
 import BibleDuoCore
 import SwiftUI
 
-/// Vertical reading. Cover pages and the fold come in later stories.
+/// Chooses a vertical scroll or a two-page spread from the division region.
 struct ReadingView: View {
   let book: Book
 
   @AppStorage(FontSize.storageKey) private var storedPoints = FontSize.defaultPoints
+  @State private var place: ReadingPlace
 
-  private var fontSize: FontSize {
-    FontSize(points: storedPoints)
+  init(book: Book) {
+    self.book = book
+    _place = State(initialValue: ReadingPlace.opening(of: book))
   }
 
   var body: some View {
-    // The bar is a sibling of the scroll view. safeAreaInset still let the
-    // last line sit under the bar on iOS 27.2.
-    VStack(spacing: 0) {
-      ScrollView {
-        LazyVStack(alignment: .leading, spacing: 22) {
-          ForEach(book.blocks) { block in
-            BlockText(block: block, points: fontSize.points)
-          }
-        }
-        .padding(.horizontal, 22)
-        .padding(.top, 28)
-        .padding(.bottom, 20)
-        .frame(maxWidth: 640, alignment: .leading)
-        .frame(maxWidth: .infinity)
-      }
-      FontSizeBar(points: $storedPoints)
-    }
-    .background(.background)
+    ReaderScreen(book: book, points: $storedPoints, place: $place)
   }
 }
 

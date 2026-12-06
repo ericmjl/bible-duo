@@ -12,7 +12,6 @@ FORBIDDEN = (
     "UIDevice",
     "DeviceHinge",
     "onHingeChange",
-    "reservedRegions",
     "sceneAccessory",
     "CameraCaptureAccessory",
     "userInterfaceIdiom",
@@ -41,6 +40,8 @@ def test_app_sources_leave_out_study_chrome() -> None:
     assert 'Button("Smaller"' in sources
     assert 'Button("Larger"' in sources
     assert "FontSize.storageKey" in sources
+    assert "reservedRegions(kind: .division, options: .includeInactive)" in sources
+    assert "reservedRegions(kind: .occlusion)" in sources
 
 
 def test_core_stays_free_of_swiftui() -> None:

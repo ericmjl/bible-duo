@@ -58,10 +58,10 @@ UX: See `docs/ux-design.md`, cover mode.
 As a reader, I open the device part way, like a book, and read in a horizontal paged scroll. Text stays out of the crease.
 Depends: S-004
 Acceptance:
-- [manual] Layout uses the *active* `.division` reserved region (the “Avoid the Crease” pattern), not the hinge angle.
+- [manual] Layout uses `reservedRegions(kind: .division, options: .includeInactive)`, not the hinge angle.
 - [manual] With a vertical fold, a page sits on each side of the fold. No word crosses the reserved frame.
-- [manual] I can page horizontally to later text.
-- [manual] Fully opening the device leaves this two-page split; the app does not keep paging around an inactive fold.
+- [manual] I can page horizontally, one spread at a time.
+- [manual] Fully open portrait returns to the vertical scroll. Fully open landscape keeps a spread around the inactive division.
 Status: todo
 UX: See `docs/ux-design.md`, partially-open mode.
 
@@ -83,7 +83,7 @@ Acceptance:
 - [manual] Follows the product choice in `docs/ux-design.md` (default proposal: two stacked pages, same as Avoid the Crease’s horizontal-fold branch).
 - [manual] Text does not sit in the active division region.
 Status: todo
-Note: Confirm this with Eric before building. If version one ignores tabletop and only handles the book fold plus cover and portrait, drop this story.
+Note: Stacked pages for an active horizontal crease are in the reader. The simulator still has to confirm that pose. The cover notebook (S-004) is still later: a closed device has no division, so it keeps the vertical scroll.
 
 ## Later
 

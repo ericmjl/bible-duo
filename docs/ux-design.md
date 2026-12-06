@@ -10,42 +10,50 @@ The app is a reading surface with almost no chrome. One control changes font siz
 | Block | A paragraph, a poetry stanza, a heading, a speaker label, or a list item | verse, pericope |
 | Place | The block the reader is looking at, kept across poses and launches | scroll offset in points, “page 12” as a stored value |
 | Cover | The outer display, used when the device is closed | a second accessory scene |
-| Spread | Two pages shown on either side of an active fold | a two-column article that runs through the crease |
+| Spread | Two pages, one on each side of the division, turned together | a two-column article that runs through the crease |
 | Font size | The only setting | typeface, theme, margin, line-spacing controls |
 
 Do not show the hidden chapter and verse ref that a block carries for place-keeping.
 
-## Three reading modes
+## Pose to layout
 
-Detect pose with `DeviceHinge.status` (closed, partially open, fully open). Lay out from size and `GeometryProxy.reservedRegions`, never from the hinge angle or from a device name.
+Read the division inside the current layout pass:
 
-### Cover (device closed)
+- `GeometryProxy.reservedRegions(kind: .division, options: .includeInactive)`
+- `GeometryProxy.reservedRegions(kind: .occlusion)`
 
-The system has already moved the main scene to the outer display. Treat that small screen as a notebook: one page at a time.
+`includeInactive` is required. A fully open device’s division is inactive, and the default query returns nothing. Do not lay out from `DeviceHinge.angle`, `UIScreen`, or `UIDevice`.
 
-- Paginate the current book into pages from the current font size and the usable area (safe area and the vertical bar included).
-- Turn the page with a horizontal swipe. A tap on the trailing half can go forward, a tap on the leading half back, if that stays reliable with the vertical bar; swipe alone is enough for version one.
-- No continuous vertical scroll on this screen. The point is a small page you finish and turn.
-- Keep chrome off the page: font size and the book list hide until a single light tap on a margin, or sit in a short fade-out bar. Prefer hidden controls over a permanent toolbar.
+| What you see | Layout |
+| --- | --- |
+| No division (closed cover, or a simulator that returns none) | Continuous vertical scroll |
+| Portrait, division missing or inactive (fully open portrait) | Continuous vertical scroll |
+| Landscape, including a fully open “tablet” pose | Two pages, one on each side of the vertical division, crease empty |
+| Portrait with an active horizontal crease (partially open) | Two pages stacked, one on the top half and the next on the bottom, crease band empty |
+| An active vertical crease | Two pages side by side, crease empty |
 
-### Partially open, inner display
+The closed cover has no division, so this build keeps the vertical scroll there. The notebook (one page at a time, S-004) is still later.
 
-Read like a horizontal, paged book. Keep every line of text out of the fold.
+A vertical scroll is headings, paragraphs, poetry lines with indent, speaker labels, and list items. Poetry stays in lines. Blank stanza breaks come from separate poetry blocks.
 
-- Query the *active* `.division` reserved region (default `reservedRegions(kind: .division)`).
-- Copy “Avoid the Crease”: if the division is vertical, put one page in `0..<minX` and one page in `maxX..<width`, and leave the reserved frame empty. If the division is horizontal (tabletop), stack one page above and one below, unless Eric chooses to defer tabletop.
-- Page by swipe along the long axis of the pages (horizontally in book pose). A spread advances together, like a printed opening, rather than sliding one column independently.
-- When the device is fully open, the division becomes inactive and this mode ends. Do not keep a gap down the middle of a flat screen.
+A spread is two pages measured at the current font size. Lines break on spaces, and a page starts a new page at a line or paragraph boundary. A swipe moves forward or back one spread. Side by side, the swipe is horizontal. Stacked, the swipe is vertical. An odd last page leaves the second pane empty.
 
-### Fully open, portrait
+Occlusion regions that touch a pane edge crop that pane, so text misses the vertical bar.
 
-A continuous vertical scroll of the book’s blocks: headings, paragraphs, poetry lines with indent, speaker labels, list items.
+## Keeping place across poses
 
-- Poetry stays in lines (indent 1, 2, or 3), not reflowed as a single prose paragraph.
-- Blank stanza breaks come from separate poetry blocks, not from a visible “chapter” rule.
-- This is the mode S-001 ships first.
+Store a place, not a pixel:
 
-Landscape fully open is not a separate product mode in version one. If the inner display is wide and there is no active division, keep the vertical scroll and use a readable measure (a maximum line length, centered), so a line does not stretch across the whole width.
+1. The book id.
+2. The id of the block.
+3. A fraction through that block (0 at the first line, 1 at the last laid line).
+
+On a pose or orientation change, measure the book again at the current font size, then:
+
+- Vertical scroll: bring the line at that fraction near the top.
+- Spread: open the spread whose pages contain that line. A page turn stores the first line of the new spread’s first page.
+
+The place is held for the session. S-002 still has to write it to disk.
 
 ## Keeping place across poses
 
@@ -66,7 +74,9 @@ Save the same place when the app goes to the background, so S-002 can restore it
 
 ## Font size
 
-One control: larger and smaller, or a short slider. Persist it. There is no typeface picker, no theme list, and no settings screen with other rows.
+One control: **Smaller** and **Larger**. Persist it. There is no typeface picker, no theme list, and no settings screen.
+
+In the vertical scroll the bar sits under the text, so the last line ends above it. On a spread the same strip is reserved on both pages and the buttons are visible only on the second page, so they never sit on the crease.
 
 A comfortable default (body size in the system serif). A bounded range so a page cannot become one word or unreadably small.
 
