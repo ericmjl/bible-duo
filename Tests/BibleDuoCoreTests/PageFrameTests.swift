@@ -37,6 +37,9 @@ private func spread(
   #expect(frames.first.maxX <= fold.x)
   #expect(frames.second.x >= fold.maxX)
   #expect(abs((fold.x - frames.first.maxX) - (frames.second.x - fold.maxX)) < 0.01)
+  #expect(abs(frames.firstPage.maxX - frames.secondPage.x) < 0.01)
+  let foldCenter = fold.x + fold.width / 2
+  #expect(abs(frames.firstPage.maxX - foldCenter) < 0.01)
 }
 
 @Test func fatDivisionFrameDoesNotWidenTheGutter() throws {
@@ -72,6 +75,8 @@ private func spread(
   #expect(frames.measure == cap)
   #expect(frames.first.width == cap)
   #expect(frames.second.width == cap)
+  #expect(frames.first.x == PageMetrics.outerMargin)
+  #expect(abs(frames.second.maxX - (2000 - PageMetrics.outerMargin)) < 0.01)
   #expect(frames.first.height == frames.second.height)
   let leftGap = fold.x - frames.first.maxX
   let rightGap = frames.second.x - fold.maxX
@@ -89,9 +94,14 @@ private func spread(
     panes: panes, fold: fold, viewWidth: 800, viewHeight: 400, safeArea: safe, occlusions: [],
     fontPoints: 20)
   #expect(abs(frames.second.maxX - (800 - 84 - PageMetrics.outerMargin)) < 0.01)
+  #expect(abs(frames.first.x - (800 - frames.second.maxX)) < 0.01)
+  #expect(abs((frames.first.x - frames.firstPage.x) - PageMetrics.outerMargin) < 0.01)
+  #expect(abs((frames.secondPage.maxX - frames.second.maxX) - PageMetrics.outerMargin) < 0.01)
   #expect(frames.first.width == frames.second.width)
   #expect(frames.first.height == frames.second.height)
   #expect(frames.second.x >= division.frame.maxX)
+  let foldCenter = division.fold.x + division.fold.width / 2
+  #expect(abs(frames.firstPage.maxX - foldCenter) < 0.01)
 }
 
 @Test func stackedPagesMirrorAroundTheHorizontalCrease() throws {
@@ -111,6 +121,23 @@ private func spread(
   #expect(abs(gap - PageMetrics.maxCreaseGapMultiple * PageMetrics.outerMargin) < 0.01)
   #expect(frames.first.maxY <= fold.y)
   #expect(frames.second.y >= fold.maxY)
+}
+
+@Test func stackedColumnIsCenteredWhenTheMeasureCaps() throws {
+  let division = DivisionBox(
+    frame: ViewBox(x: 0, y: 380, width: 2000, height: 40),
+    isActive: true,
+    margins: BoxInsets(top: 20, leading: 0, bottom: 20, trailing: 0)
+  )
+  let (panes, fold) = try #require(spread(viewWidth: 2000, viewHeight: 800, division: division))
+  let frames = spreadFrames(
+    panes: panes, fold: fold, viewWidth: 2000, viewHeight: 800, safeArea: .zero, occlusions: [],
+    fontPoints: 20)
+  let cap = PageMetrics.measureCap(points: 20)
+  #expect(frames.first.width == cap)
+  #expect(frames.second.width == cap)
+  #expect(frames.first.x == frames.second.x)
+  #expect(abs(frames.first.x + frames.first.width / 2 - 1000) < 0.01)
 }
 
 @Test func portraitColumnCapsTheMeasure() {

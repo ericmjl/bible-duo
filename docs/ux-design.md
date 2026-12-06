@@ -26,21 +26,22 @@ Read the division inside the current layout pass:
 
 | What you see | Layout |
 | --- | --- |
-| No division (closed cover, or a simulator that returns none) | Continuous vertical scroll |
-| Portrait, division missing or inactive (fully open portrait) | Continuous vertical scroll |
+| No division, portrait (closed cover) | One notebook page at a time |
+| No division, landscape | Continuous vertical scroll |
+| Portrait, inactive division (fully open portrait) | Continuous vertical scroll |
 | Landscape, including a fully open “tablet” pose | Two pages, one on each side of the vertical division, crease empty |
 | Portrait with an active horizontal crease (partially open) | Two pages stacked, one on the top half and the next on the bottom, crease band empty |
 | An active vertical crease | Two pages side by side, crease empty |
 
-The closed cover has no division, so this build keeps the vertical scroll there. The notebook (one page at a time, S-004) is still later.
+A closed cover is portrait and has no division. That pose is a notebook: one page at a time, with the same side margins and the same chapter-opening space as the portrait column. Landscape with no division stays a vertical scroll, so a simulator that drops the division does not invent a crease.
 
-A vertical scroll is headings, paragraphs, poetry lines with indent, speaker labels, and list items. Poetry stays in lines. Blank stanza breaks come from separate poetry blocks.
+A vertical scroll is headings, paragraphs, poetry lines with indent, speaker labels, and list items. Poetry stays in lines. Blank stanza breaks come from separate poetry blocks. It is a normal scrolling view: the text keeps moving after a flick, and it does not snap to a page. The line at the top of the scroll is the place. The opening title keeps its top margin; the scroll does not pin that first line under the status bar.
 
-A spread is two pages measured at the current font size. Each page is a text block inside its pane, with mirrored outer and inner margins (`PageMetrics` in `BibleDuoCore`). The panes are the screen halves on either side of the division, after the safe area and any occlusion. The visual gap at the crease, including the fold, stays about twice the outer margin: when the reserved frame is mostly margin, the text moves into that margin and stops at the fold line. Top and bottom margins match, and both pages share the same block height. A page fills that block, breaking between lines. A paragraph may continue on the next page. Only the last page of the book may be short. If a pane is wider than 34 em, the line is capped and centered in the page.
+A spread is two pages measured at the current font size. Each page is a text block inside its pane, with mirrored outer and inner margins (`PageMetrics` in `BibleDuoCore`). Side by side, the two pages are the same width and meet at the fold, after the safe area and any occlusion. A safe-area inset on one side shortens both pages, so the outer margins still match. The gap at the crease is twice the inner margin, and the text stops at the fold line. When the line would pass 34 em, it stops there and the extra space stays in the gutter. Stacked pages center that capped column in the width the two panes share. Top and bottom margins match, and both pages share the same block height and the same baseline, so their last lines line up. A page fills that block, breaking between lines. A paragraph may continue on the next page. Only the last page of the book may be short.
 
 The opening page starts the title a little lower, with space under "The Book of" / "Ruth" before the first paragraph.
 
-A swipe moves forward or back one spread. Side by side, the swipe is horizontal. Stacked, the swipe is vertical. An odd last page leaves the second pane empty. Stacked pages use the same rules, mirrored around the horizontal crease. The portrait column uses a smaller side margin and the same measure cap.
+Side by side, a page curl turns the spread. The two pages meet at the fold, and a swipe or a tap on an outer edge turns one leaf. The last odd page leaves the right side blank. A stacked portrait spread cannot use that curl: a page curl's spine is vertical, and this crease is horizontal, so the spread slides vertically instead. Both panes stay on screen, and the text column is centered in the width the two panes share. Reduce Motion uses the slide in every pose, including the cover. The cover curls one page at a time from the left edge. A tap in the middle of a page shows the font controls.
 
 ## Keeping place across poses
 
@@ -71,4 +72,4 @@ Chapter numbers, verse numbers, footnote markers, cross-references, Strong’s n
 
 ## Accessibility
 
-Dynamic Type can inform the default, but the in-app font size remains the one setting the reader can change. VoiceOver reads visible text only, with no verse numbers announced. Reduce Motion should replace page-flip flourishes with a simple cut. Text must remain selectable for system Speak Screen, but the app does not add its own study selection menu.
+Dynamic Type can inform the default, but the in-app font size remains the one setting the reader can change. VoiceOver reads visible text only, with no verse numbers announced. Reduce Motion replaces the page curl with a slide. Text must remain selectable for system Speak Screen, but the app does not add its own study selection menu.

@@ -71,7 +71,7 @@ The same value feeds every layout. The reader holds it in memory. A pose change 
 - Vertical scroll: bring the line at that fraction near the top.
 - Spread: open the spread that contains that line. Turning a spread stores the first line of the new opening.
 
-Pixel offsets stay out of the model. S-002 stores one JSON `ReadingPlace` in `UserDefaults`. Font size already persists in S-001. The cover notebook (S-004) is not built yet; a closed device has no division, so it keeps the vertical scroll.
+Pixel offsets stay out of the model. S-002 stores one JSON `ReadingPlace` in `UserDefaults`. Font size already persists in S-001. A portrait view with no division is the cover notebook, one page at a time. Landscape with no division keeps the vertical scroll.
 
 ## Screen
 
@@ -81,7 +81,7 @@ Distances live in `PageMetrics`. At the default 20 pt they are: outer and inner 
 
 The only control is **Smaller** and **Larger**, hidden until a tap, then faded. Range 16...30, step 2, default 20. The button at either end disables. The size is `@AppStorage("fontSizePoints")` and survives a relaunch. There is no settings screen, search field, or book list, and no permanent bar.
 
-Pose comes from the view size and the division region. See `docs/ux-design.md`. Fully open portrait is the vertical scroll. Landscape, including tablet mode, is a side-by-side spread when the division is present. Partially open portrait with a horizontal crease stacks the two pages. If the query returns no division, the reader scrolls.
+Pose comes from the view size and the division region. See `docs/ux-design.md`. Fully open portrait is the vertical scroll. Landscape, including tablet mode, is a side-by-side spread when the division is present. Partially open portrait with a horizontal crease stacks the two pages. A portrait view with no division pages as a notebook. Landscape with no division scrolls.
 
 ## Files
 
@@ -95,7 +95,8 @@ Pose comes from the view size and the division region. See `docs/ux-design.md`. 
 | `Sources/BibleDuoCore/PoetryIndent.swift` | Indent in points |
 | `Sources/BibleDuoCore/PageMetrics.swift` | Margins, measure cap, title spacing |
 | `Sources/BibleDuoCore/Layout.swift` | Panes, mirrored page frames, column, top-of-scroll place |
-| `Sources/BibleDuoCore/Pagination.swift` | Word wrap, page pack, spread index, place mapping |
+| `Sources/BibleDuoCore/Pagination.swift` | Word wrap, page pack, baseline grid, place mapping |
+| `Sources/BibleDuoCore/PageCatalog.swift` | Next and previous page, and spread, indices |
 | `App/BibleDuoApp.swift` | `@main`, loads Ruth, or shows "Unable to open Ruth." |
 | `App/BundledBook.swift` | Catalog, then `books/RUT.json` beside it |
 | `App/ReadingView.swift` | Place, font size, previews |
@@ -103,7 +104,8 @@ Pose comes from the view size and the division region. See `docs/ux-design.md`. 
 | `App/DuoGeometry.swift` | Reserved regions, including an inactive division |
 | `App/SerifMeasure.swift` | Core Text width and line height |
 | `App/VerticalReader.swift` | Portrait scroll, tap to show the font controls |
-| `App/SpreadReader.swift` | Two matching pages, one spread per swipe |
+| `App/SpreadReader.swift` | Spread or cover pages, and the font controls |
+| `App/PageTurner.swift` | Page curl, or a slide when the curl does not fit |
 | `App/LineText.swift` | One laid line |
 | `App/FontSizeControls.swift` | Smaller and Larger, no divider |
 | `Tests/BibleDuoCoreTests/` | Swift Testing, no test classes |
@@ -115,7 +117,7 @@ The app target sets `SWIFT_DEFAULT_ACTOR_ISOLATION` to `MainActor`. The library 
 
 ## APIs
 
-Ordinary SwiftUI: `ScrollView`, `LazyVStack`, `Text`, `Button`, `AppStorage`, `Font.system(design: .serif)`, `textSelection`, `GeometryReader`, `safeAreaInsets`. The geometry ignores the safe area and the page math applies those insets once, then the book margins. `safeAreaInset` covered the last line on iOS 27.2, so there is no permanent bar.
+Ordinary SwiftUI: `ScrollView`, `LazyVStack`, `Text`, `Button`, `AppStorage`, `Font.system(design: .serif)`, `textSelection`, `GeometryReader`, `safeAreaInsets`. The geometry ignores the safe area and the page math applies those insets once, then the book margins. `safeAreaInset` covered the last line on iOS 27.2, so there is no permanent bar. Fully open portrait is that scroll view, with continuous scrolling. Side-by-side spreads and the cover notebook use `UIPageViewController` page curl. A horizontal crease uses the scroll transition, because a page curl has no horizontal spine. Reduce Motion uses the scroll transition everywhere.
 
 Layout reads, on every pass:
 
@@ -132,7 +134,7 @@ Flagged and unused: the 0° / 180° reading of `DeviceHinge.angle` is [U] in `do
 
 2. **Read Ruth as unnumbered paragraphs with a font-size control.** The files above, plus `README.md`, `.gitignore`, and the S-001 note in `docs/user-stories.md`. Status stays `doing` until the simulator checks pass.
 
-The inner-display spread (side by side, and stacked when the crease is horizontal) is in this build, including fully open landscape. Still later, one story per commit: S-002 stores `ReadingPlace`. S-003 adds the book list and the 66-book bundle. S-004 pages the cover as a notebook. S-006 is the cover half of place-keeping; the inner poses already keep the in-session place.
+The inner-display spread (side by side, and stacked when the crease is horizontal) is in this build, including fully open landscape. The cover notebook is in this build for a portrait view with no division. Still later, one story per commit: S-002 stores `ReadingPlace`. S-003 adds the book list and the 66-book bundle. S-006 is the cover half of place-keeping; the inner poses already keep the in-session place.
 
 ## Checks on Linux
 
@@ -142,19 +144,22 @@ swift test
 swift-format lint --recursive --strict Package.swift Sources Tests App
 ```
 
-`uv run pytest` covers the parser, the committed Ruth and Psalms JSON, the `project.yml` folder reference, and a fixture `.app` that must contain `bundle/catalog.json` and `bundle/books/RUT.json`. `swift test` covers decode, font size, indent, `ReadingPlace`, the four pose mappings, word wrap, page breaks, and spread-to-place mapping. The surface test requires the two `reservedRegions` calls and rejects hinge-angle layout and study controls.
+`uv run pytest` covers the parser, the committed Ruth and Psalms JSON, the `project.yml` folder reference, and a fixture `.app` that must contain `bundle/catalog.json` and `bundle/books/RUT.json`. `swift test` covers decode, font size, indent, `ReadingPlace`, the four pose mappings, word wrap, page breaks, the baseline grid, spread indices, and spread-to-place mapping. The surface test requires the two `reservedRegions` calls and rejects hinge-angle layout and study controls.
+
+GitHub Actions, on `xcode-27` with Xcode 27.2 selected, runs `xcodegen generate` and `xcodebuild` for the iOS Simulator. That is the check that catches an iOS compile error Linux cannot see.
 
 ## Checks on your Mac
 
 Xcode 27.2, scheme BibleDuo, iPhone Duo simulator, iOS 27.2. Regenerate with `xcodegen generate` before you run.
 
-- Fully open, portrait: Ruth scrolls vertically. "The Book of" and "Ruth" start a little down the page, with space before the first paragraph. No bar is on screen until you tap. The side margins are comfortable, and a wide window does not stretch the line past a readable measure.
+- Fully open, portrait: Ruth scrolls vertically, and a flick keeps going. "The Book of" and "Ruth" start below the status bar, with space before the first paragraph. No bar is on screen until you tap. The side margins are comfortable, and a wide window does not stretch the line past a readable measure.
 - The screen shows no chapter number, verse number, footnote, or study control.
 - A tap shows Smaller and Larger. They fade. The text reflows. Force-quit and relaunch: the size remains. At 16 and at 30, the matching button is disabled.
-- Fully open landscape: two pages with matching top and bottom, a gutter about twice the outer margin, and clear space at the outer edges, including beside the status bar. Nothing sits on the crease. Smaller is at the bottom of the left page and Larger at the bottom of the right, and only after a tap.
-- Partially open landscape: the same side-by-side spread around the active crease.
-- Partially open portrait: one page on the top half, the next on the bottom, crease band empty. A vertical swipe moves one spread.
-- A horizontal swipe on a side-by-side spread moves one spread. Rotate back to fully open portrait: the same block is near the top of the scroll.
+- Fully open landscape: two pages with matching top and bottom, a gutter about twice the outer margin, and the same outer margin from each usable edge, including beside the status bar. The last lines of the two pages sit on the same baseline. A page curl turns the spread. Nothing sits on the crease. Smaller is at the bottom of the left page and Larger at the bottom of the right, and only after a tap in the middle.
+- Partially open landscape: the same side-by-side curl around the active crease.
+- Partially open portrait: one page on the top half, the next on the bottom, the column centered, crease band empty. A vertical slide moves one spread.
+- Turn a spread, then rotate back to fully open portrait: the same block is near the top of the scroll.
+- Closed, portrait: one notebook page, inside the safe area, with side margins. A curl turns one page. With Reduce Motion on, the curl is a slide.
 - If the app says "Unable to open Ruth.", run `uv run python tools/check_app_resources.py` on the built `.app`. It should contain `bundle/catalog.json` and `bundle/books/RUT.json`.
 - The Poetry preview in `ReadingView.swift` shows indent levels 1 and 2 on separate lines. The installed app itself shows Ruth.
 - The running app has one scene. It does not register a camera capture accessory.

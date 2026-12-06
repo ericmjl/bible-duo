@@ -121,6 +121,39 @@ private func line(
   #expect(opened == ReadingPlace(bookID: "RUT", blockID: "B", fraction: 0.8))
 }
 
+@Test func gridPagesShareABottomRow() {
+  let lines = [
+    line("a", block: "B", fraction: 0, height: 20),
+    line("b", block: "B", fraction: 0.3, height: 10),
+    line("c", block: "B", fraction: 0.6, height: 10),
+    line("d", block: "B", fraction: 1, height: 20),
+  ]
+  let row = 12.0
+  let pages = PagePlanner.paginate(lines, pageHeight: 40, rowHeight: row)
+  #expect(pages.map { $0.lines.map(\.id) } == [["a", "b"], ["c", "d"]])
+  let used = pages.map { page in
+    page.lines.enumerated().reduce(0) { sum, item in
+      sum
+        + BaselineGrid.lineRows(
+          height: item.element.height,
+          gapBefore: item.element.gapBefore,
+          isFirstOnPage: item.offset == 0,
+          rowHeight: row
+        )
+    }
+  }
+  #expect(used == [3, 3])
+}
+
+@Test func gridOpeningDropShortensOnlyTheFirstPage() {
+  let lines = (0..<5).map { index in
+    line("L\(index)", block: "B", fraction: Double(index) / 4)
+  }
+  let pages = PagePlanner.paginate(lines, pageHeight: 40, openingDrop: 12, rowHeight: 12)
+  #expect(pages[0].lines.count == 2)
+  #expect(pages[1].lines.count == 3)
+}
+
 @Test func turningASpreadStoresTheFirstLineOfTheNextOpening() throws {
   let lines = (0..<8).map { index in
     line("L\(index)", block: "B", fraction: Double(index) / 7)

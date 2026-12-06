@@ -51,7 +51,7 @@ Acceptance:
 - [manual] One page of text is visible. A swipe or tap shows the next or previous page.
 - [manual] No text is clipped by the vertical bar or the safe area.
 - [manual] Chapter and verse numbers are still hidden.
-Status: todo
+Status: doing
 UX: See `docs/ux-design.md`, cover mode.
 
 ### S-005 Read on the partially open inner display without text in the fold
@@ -83,7 +83,7 @@ Acceptance:
 - [manual] Follows the product choice in `docs/ux-design.md` (default proposal: two stacked pages, same as Avoid the Crease’s horizontal-fold branch).
 - [manual] Text does not sit in the active division region.
 Status: todo
-Note: Stacked pages for an active horizontal crease are in the reader. The simulator still has to confirm that pose. The cover notebook (S-004) is still later: a closed device has no division, so it keeps the vertical scroll.
+Note: Stacked pages for an active horizontal crease are in the reader, as a vertical slide. The cover notebook is in the reader for a portrait view with no division. The simulator still has to confirm both poses.
 
 ## Later
 

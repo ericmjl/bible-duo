@@ -176,11 +176,19 @@ public struct SpreadFrames: Equatable, Sendable {
   public var first: ViewBox
   public var second: ViewBox
   public var measure: Double
+  /// The page that holds `first`, margins included. Side by side, the two page rects meet at the fold.
+  public var firstPage: ViewBox
+  /// The page that holds `second`, margins included.
+  public var secondPage: ViewBox
 
-  public init(first: ViewBox, second: ViewBox, measure: Double) {
+  public init(
+    first: ViewBox, second: ViewBox, measure: Double, firstPage: ViewBox, secondPage: ViewBox
+  ) {
     self.first = first
     self.second = second
     self.measure = measure
+    self.firstPage = firstPage
+    self.secondPage = secondPage
   }
 }
 
@@ -245,6 +253,10 @@ public func columnFrame(
   return ViewBox(x: x, y: y, width: width, height: height)
 }
 
+/// Equal pages around the fold. Each outer edge sits `outer` in from its page edge.
+/// A safe-area inset on one side shortens both pages, so the shared edge stays on the fold
+/// and the two outer margins still match. The gutter is two inner margins. When the measure
+/// cap binds, the leftover stays in the gutter and the outer margin does not grow.
 private func sideBySideFrames(
   firstPane: ViewBox,
   secondPane: ViewBox,
@@ -254,28 +266,30 @@ private func sideBySideFrames(
   vertical: Double,
   fontPoints: Double
 ) -> SpreadFrames {
-  let top = max(firstPane.y, secondPane.y) + vertical
-  let bottom = min(firstPane.maxY, secondPane.maxY) - vertical
-  let height = max(1, bottom - top)
-  var first = horizontalBlock(
-    usable: firstPane, y: top, height: height, leading: outer, trailing: inner)
-  var second = horizontalBlock(
-    usable: secondPane, y: top, height: height, leading: inner, trailing: outer)
-  let maxGap = PageMetrics.maxCreaseGapMultiple * outer
-  let gap = second.x - first.maxX
-  if gap > maxGap {
-    let pull = (gap - maxGap) / 2
-    let firstPull = min(pull, max(0, fold.x - first.maxX))
-    let secondPull = min(pull, max(0, second.x - fold.maxX))
-    first.width += firstPull
-    second.x -= secondPull
-    second.width += secondPull
-  }
-  let measure = min(first.width, second.width, PageMetrics.measureCap(points: fontPoints))
+  let center = fold.x + fold.width / 2
+  let usableTop = max(firstPane.y, secondPane.y)
+  let usableBottom = min(firstPane.maxY, secondPane.maxY)
+  let pageHeight = max(1, usableBottom - usableTop)
+  let leftLimit = firstPane.x
+  let rightLimit = secondPane.maxX
+  let half = max(1, min(center - leftLimit, rightLimit - center))
+  let pageLeft = center - half
+  let firstPage = ViewBox(x: pageLeft, y: usableTop, width: half, height: pageHeight)
+  let secondPage = ViewBox(x: center, y: usableTop, width: half, height: pageHeight)
+  let cap = PageMetrics.measureCap(points: fontPoints)
+  let textWidth = min(cap, max(1, half - outer - inner))
+  let textTop = usableTop + vertical
+  let textHeight = max(1, pageHeight - 2 * vertical)
+  let first = ViewBox(
+    x: pageLeft + outer, y: textTop, width: textWidth, height: textHeight)
+  let second = ViewBox(
+    x: center + half - outer - textWidth, y: textTop, width: textWidth, height: textHeight)
   return SpreadFrames(
-    first: centerWidth(first, measure: measure),
-    second: centerWidth(second, measure: measure),
-    measure: measure
+    first: first,
+    second: second,
+    measure: textWidth,
+    firstPage: firstPage,
+    secondPage: secondPage
   )
 }
 
@@ -288,15 +302,13 @@ private func stackedFrames(
   side: Double,
   fontPoints: Double
 ) -> SpreadFrames {
-  let left = max(firstPane.x, secondPane.x) + side
-  let right = min(firstPane.maxX, secondPane.maxX) - side
-  var width = max(1, right - left)
-  var x = left
+  let spanLeft = max(firstPane.x, secondPane.x)
+  let spanRight = min(firstPane.maxX, secondPane.maxX)
+  let span = max(1, spanRight - spanLeft)
   let cap = PageMetrics.measureCap(points: fontPoints)
-  if width > cap {
-    x += (width - cap) / 2
-    width = cap
-  }
+  let available = max(1, span - 2 * side)
+  let width = min(cap, available)
+  let x = spanLeft + (span - width) / 2
   var first = ViewBox(
     x: x,
     y: firstPane.y + outer,
@@ -333,25 +345,12 @@ private func stackedFrames(
     first.height = height
   }
   second.height = height
-  return SpreadFrames(first: first, second: second, measure: width)
-}
-
-private func horizontalBlock(
-  usable: ViewBox, y: Double, height: Double, leading: Double, trailing: Double
-) -> ViewBox {
-  let lead = min(leading, max(0, usable.width / 3))
-  let trail = min(trailing, max(0, (usable.width - lead) / 2))
-  return ViewBox(
-    x: usable.x + lead, y: y, width: max(1, usable.width - lead - trail), height: height)
-}
-
-private func centerWidth(_ block: ViewBox, measure: Double) -> ViewBox {
-  guard block.width > measure else { return block }
-  return ViewBox(
-    x: block.x + (block.width - measure) / 2,
-    y: block.y,
-    width: measure,
-    height: block.height
+  return SpreadFrames(
+    first: first,
+    second: second,
+    measure: width,
+    firstPage: firstPane,
+    secondPage: secondPane
   )
 }
 

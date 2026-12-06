@@ -4,6 +4,7 @@ import SwiftUI
 struct VerticalReader: View {
   let lines: [LaidLine]
   let column: ViewBox
+  let safeTop: Double
   let viewHeight: Double
   let place: ReadingPlace
   let bookID: String
@@ -20,7 +21,11 @@ struct VerticalReader: View {
   var body: some View {
     ScrollViewReader { proxy in
       ScrollView {
+        // Continuous inertial scroll. Nothing here pages or snaps.
         LazyVStack(alignment: .leading, spacing: 0) {
+          Color.clear
+            .frame(height: topPadding)
+            .id(Self.topID)
           ForEach(lines, id: \.id) { line in
             LineText(line: line, points: points)
               .id(line.id)
@@ -41,12 +46,12 @@ struct VerticalReader: View {
               }
           }
         }
-        .padding(.top, column.y + PageMetrics.at(PageMetrics.openingDrop, points: Double(points)))
         .padding(.bottom, max(0, viewHeight - column.maxY))
         .frame(width: column.width, alignment: .leading)
         .padding(.leading, column.x)
         .frame(maxWidth: .infinity, alignment: .leading)
       }
+      .contentMargins(.top, CGFloat(max(0, safeTop)), for: .scrollContent)
       .coordinateSpace(name: "column")
       .onPreferenceChange(LineFrameKey.self) { frames in
         guard let next = topPlace(bookID: bookID, lines: frames) else { return }
@@ -84,11 +89,25 @@ struct VerticalReader: View {
     .background(.background)
   }
 
+  private static let topID = "reader-top"
+
+  private var topPadding: CGFloat {
+    let margin = max(0, column.y - safeTop)
+    let drop = PageMetrics.at(PageMetrics.openingDrop, points: Double(points))
+    return CGFloat(margin + drop)
+  }
+
   private func pin(_ proxy: ScrollViewProxy) {
     reportPlace = false
-    guard let id = PagePlanner.anchorLine(for: place, in: lines)?.id else { return }
+    let anchor = PagePlanner.anchorLine(for: place, in: lines)?.id
+    let opening = lines.first?.id
     Task { @MainActor in
-      proxy.scrollTo(id, anchor: .top)
+      if anchor == nil || anchor == opening {
+        proxy.scrollTo(Self.topID, anchor: .top)
+        reportPlace = true
+      } else if let anchor {
+        proxy.scrollTo(anchor, anchor: .top)
+      }
     }
   }
 

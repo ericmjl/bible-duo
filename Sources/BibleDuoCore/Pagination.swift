@@ -229,14 +229,63 @@ public enum LineLayout {
   }
 }
 
+/// Shared row height so two pages of a spread end on the same baseline.
+public enum BaselineGrid {
+  public static func rowHeight(bodyLineHeight: Double, points: Double) -> Double {
+    max(1, bodyLineHeight + PageMetrics.at(PageMetrics.lineGap, points: points))
+  }
+
+  /// Whole rows a span occupies. A span that lands on a boundary does not take another row.
+  public static func rows(spanning points: Double, rowHeight: Double) -> Int {
+    guard rowHeight > 0 else { return 1 }
+    if points <= 0 { return 0 }
+    let count = Int((points / rowHeight).rounded(.down))
+    let remainder = points - Double(count) * rowHeight
+    if remainder > 0.01 {
+      return max(1, count + 1)
+    }
+    return max(1, count)
+  }
+
+  public static func capacity(pageHeight: Double, rowHeight: Double) -> Int {
+    guard rowHeight > 0, pageHeight > 0 else { return 1 }
+    return max(1, Int((pageHeight / rowHeight).rounded(.down)))
+  }
+
+  /// Rows kept empty above the title. At least one row stays free for a line.
+  public static func openingRows(drop: Double, pageHeight: Double, rowHeight: Double) -> Int {
+    let room = capacity(pageHeight: pageHeight, rowHeight: rowHeight)
+    let wanted = drop > 0 ? rows(spanning: drop, rowHeight: rowHeight) : 0
+    return min(wanted, max(0, room - 1))
+  }
+
+  /// Rows one laid line takes on a page. The first line of a page drops its gap.
+  public static func lineRows(
+    height: Double,
+    gapBefore: Double,
+    isFirstOnPage: Bool,
+    rowHeight: Double
+  ) -> Int {
+    let span = isFirstOnPage ? height : gapBefore + height
+    return max(1, rows(spanning: span, rowHeight: rowHeight))
+  }
+}
+
 public enum PagePlanner {
   /// Packs whole lines so a page fills its block. `openingDrop` applies only to the first page.
   /// A paragraph may continue onto the next page. Only the last page may come up short.
+  ///
+  /// Pass `rowHeight` to pack on a shared baseline grid. `0` keeps the older point packing.
   public static func paginate(
     _ lines: [LaidLine],
     pageHeight: Double,
-    openingDrop: Double = 0
+    openingDrop: Double = 0,
+    rowHeight: Double = 0
   ) -> [ReaderPage] {
+    if rowHeight > 0 {
+      return paginateOnGrid(
+        lines, pageHeight: pageHeight, openingDrop: openingDrop, rowHeight: rowHeight)
+    }
     var pages: [ReaderPage] = []
     var current: [LaidLine] = []
     var used = 0.0
@@ -255,6 +304,47 @@ public enum PagePlanner {
       let applied = current.isEmpty ? (pages.isEmpty ? openingDrop : 0) : line.gapBefore
       current.append(line)
       used += applied + line.height
+    }
+    flush()
+    return pages
+  }
+
+  private static func paginateOnGrid(
+    _ lines: [LaidLine],
+    pageHeight: Double,
+    openingDrop: Double,
+    rowHeight: Double
+  ) -> [ReaderPage] {
+    let room = BaselineGrid.capacity(pageHeight: pageHeight, rowHeight: rowHeight)
+    let dropRows = BaselineGrid.openingRows(
+      drop: openingDrop, pageHeight: pageHeight, rowHeight: rowHeight)
+    var pages: [ReaderPage] = []
+    var current: [LaidLine] = []
+    var used = 0
+    func budget() -> Int {
+      pages.isEmpty ? room - dropRows : room
+    }
+    func span(_ line: LaidLine, firstOnPage: Bool) -> Int {
+      BaselineGrid.lineRows(
+        height: line.height,
+        gapBefore: line.gapBefore,
+        isFirstOnPage: firstOnPage,
+        rowHeight: rowHeight
+      )
+    }
+    func flush() {
+      guard !current.isEmpty else { return }
+      pages.append(ReaderPage(index: pages.count, lines: current))
+      current = []
+      used = 0
+    }
+    for line in lines {
+      let need = span(line, firstOnPage: current.isEmpty)
+      if !current.isEmpty, used + need > budget() {
+        flush()
+      }
+      current.append(line)
+      used += span(line, firstOnPage: current.count == 1)
     }
     flush()
     return pages

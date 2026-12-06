@@ -1,14 +1,20 @@
 import BibleDuoCore
 import SwiftUI
 
+enum ReadingSurface {
+  case spread(PanePair, SpreadFrames)
+  case notebook(ViewBox)
+}
+
 struct SpreadReader: View {
-  let panes: PanePair
-  let frames: SpreadFrames
+  var surface: ReadingSurface
   let pages: [ReaderPage]
   let place: ReadingPlace
   let bookID: String
   let points: Int
   @Binding var pointsBinding: Int
+  var rowHeight: Double
+  var pageHeight: Double
   var onPlace: (ReadingPlace) -> Void
 
   @State private var controlsVisible = false
@@ -16,15 +22,8 @@ struct SpreadReader: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
-    let window = PagePlanner.spread(containing: place, pages: pages)
     ZStack(alignment: .topLeading) {
-      ZStack(alignment: .topLeading) {
-        page(window?.first, in: frames.first)
-        page(window?.second, in: frames.second)
-      }
-      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-      .contentShape(Rectangle())
-      .gesture(pageGesture)
+      turner
       controls
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -35,68 +34,218 @@ struct SpreadReader: View {
     .background(.background)
   }
 
-  private func page(_ readerPage: ReaderPage?, in block: ViewBox) -> some View {
-    let drop =
-      readerPage?.index == 0
-      ? PageMetrics.at(PageMetrics.openingDrop, points: Double(points)) : 0
-    VStack(alignment: .leading, spacing: 0) {
-      ForEach(Array((readerPage?.lines ?? []).enumerated()), id: \.element.id) { index, line in
-        LineText(line: line, points: points, suppressGap: index == 0)
+  private var style: PageTurnStyle {
+    switch surface {
+    case .notebook:
+      return reduceMotion ? .slideSingle : .curlSingle
+    case .spread(let panes, _):
+      switch panes.axis {
+      case .sideBySide:
+        return reduceMotion ? .slideSpread : .curlSpread
+      case .stacked:
+        // A page curl's spine is vertical. The horizontal crease gets a vertical slide.
+        return .slideStacked
       }
     }
-    .padding(.top, drop)
-    .frame(width: block.width, height: block.height, alignment: .topLeading)
-    .clipped()
-    .position(x: block.x + block.width / 2, y: block.y + block.height / 2)
+  }
+
+  @ViewBuilder
+  private var turner: some View {
+    let turner = PageTurner(
+      pages: turnPages,
+      pageCount: pages.count,
+      style: style,
+      pageIndex: pageIndex,
+      points: points,
+      rowHeight: rowHeight,
+      onPage: open,
+      onToggleControls: toggleControls
+    )
+    .id(style)
+    if let book = bookFrame {
+      Color.clear
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: .topLeading) {
+          turner
+            .frame(width: book.width, height: book.height)
+            .offset(x: book.x, y: book.y)
+        }
+    } else {
+      turner.frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
   }
 
   @ViewBuilder
   private var controls: some View {
     let shown = controlsVisible
     let nudge = PageMetrics.at(PageMetrics.verticalMargin, points: Double(points)) / 2
-    if panes.axis == .sideBySide {
-      FontSizeControls(points: $pointsBinding, showsLarger: false, onAdjust: scheduleHide)
-        .position(x: frames.first.x + frames.first.width / 2, y: frames.first.maxY + nudge)
+    switch surface {
+    case .spread(let panes, let frames) where panes.axis == .sideBySide:
+      fontControl(showsLarger: false)
+        .position(x: frames.first.midX, y: frames.first.maxY + nudge)
         .opacity(shown ? 1 : 0)
         .allowsHitTesting(shown)
         .accessibilityHidden(!shown)
-      FontSizeControls(points: $pointsBinding, showsSmaller: false, onAdjust: scheduleHide)
-        .position(x: frames.second.x + frames.second.width / 2, y: frames.second.maxY + nudge)
+      fontControl(showsSmaller: false)
+        .position(x: frames.second.midX, y: frames.second.maxY + nudge)
         .opacity(shown ? 1 : 0)
         .allowsHitTesting(shown)
         .accessibilityHidden(!shown)
-    } else {
-      FontSizeControls(points: $pointsBinding, onAdjust: scheduleHide)
-        .position(
-          x: frames.second.x + frames.second.width / 2,
-          y: frames.second.maxY + nudge
-        )
+    case .spread(_, let frames):
+      fontControl()
+        .position(x: frames.second.midX, y: frames.second.maxY + nudge)
+        .opacity(shown ? 1 : 0)
+        .allowsHitTesting(shown)
+        .accessibilityHidden(!shown)
+    case .notebook(let column):
+      fontControl()
+        .position(x: column.midX, y: column.maxY + nudge)
         .opacity(shown ? 1 : 0)
         .allowsHitTesting(shown)
         .accessibilityHidden(!shown)
     }
   }
 
-  private var pageGesture: some Gesture {
-    DragGesture(minimumDistance: 0).onEnded { value in
-      let travel = panes.axis == .sideBySide ? value.translation.width : value.translation.height
-      if travel <= -36 {
-        hideControls()
-        turn(by: 1)
-      } else if travel >= 36 {
-        hideControls()
-        turn(by: -1)
-      } else if abs(value.translation.width) < 12, abs(value.translation.height) < 12 {
-        toggleControls()
+  private func fontControl(showsSmaller: Bool = true, showsLarger: Bool = true) -> some View {
+    FontSizeControls(
+      points: $pointsBinding,
+      showsSmaller: showsSmaller,
+      showsLarger: showsLarger,
+      onAdjust: scheduleHide
+    )
+  }
+
+  private var bookFrame: ViewBox? {
+    guard case .spread(let panes, let frames) = surface, panes.axis == .sideBySide else {
+      return nil
+    }
+    return ViewBox(
+      x: frames.firstPage.x,
+      y: frames.firstPage.y,
+      width: frames.secondPage.maxX - frames.firstPage.x,
+      height: max(frames.firstPage.height, frames.secondPage.height)
+    )
+  }
+
+  private var pageIndex: Int {
+    let lines = pages.flatMap(\.lines)
+    guard let line = PagePlanner.anchorLine(for: place, in: lines) else { return 0 }
+    let index = PagePlanner.pageIndex(ofLineID: line.id, in: pages)
+    return style.spreads ? PageCatalog.spreadStart(containing: index) : index
+  }
+
+  private var turnPages: [TurnPage] {
+    switch surface {
+    case .notebook(let column):
+      return pages.map { page in
+        TurnPage(
+          index: page.index,
+          columns: [
+            TurnColumn(
+              id: "n\(page.index)",
+              lines: page.lines,
+              box: column,
+              openingRows: openingRows(for: page)
+            )
+          ]
+        )
+      }
+    case .spread(_, let frames):
+      switch style {
+      case .curlSpread:
+        return pages.map { page in
+          let text = page.index.isMultiple(of: 2) ? frames.first : frames.second
+          let pageRect = page.index.isMultiple(of: 2) ? frames.firstPage : frames.secondPage
+          return TurnPage(
+            index: page.index,
+            columns: [
+              TurnColumn(
+                id: "c\(page.index)",
+                lines: page.lines,
+                box: relative(text, to: pageRect),
+                openingRows: openingRows(for: page)
+              )
+            ]
+          )
+        }
+      case .slideSpread:
+        return spreads(frames, originX: frames.firstPage.x, originY: frames.firstPage.y)
+      case .slideStacked:
+        return spreads(frames, originX: 0, originY: 0)
+      case .curlSingle, .slideSingle:
+        return []
       }
     }
   }
 
+  private func spreads(_ frames: SpreadFrames, originX: Double, originY: Double) -> [TurnPage] {
+    var result: [TurnPage] = []
+    var index = 0
+    while index < pages.count {
+      let left = pages[index]
+      var columns = [
+        TurnColumn(
+          id: "s\(left.index)",
+          lines: left.lines,
+          box: shifted(frames.first, originX: originX, originY: originY),
+          openingRows: openingRows(for: left)
+        )
+      ]
+      if index + 1 < pages.count {
+        let right = pages[index + 1]
+        columns.append(
+          TurnColumn(
+            id: "s\(right.index)",
+            lines: right.lines,
+            box: shifted(frames.second, originX: originX, originY: originY),
+            openingRows: openingRows(for: right)
+          )
+        )
+      }
+      result.append(TurnPage(index: left.index, columns: columns))
+      index += 2
+    }
+    return result
+  }
+
+  private func relative(_ text: ViewBox, to page: ViewBox) -> ViewBox {
+    shifted(text, originX: page.x, originY: page.y)
+  }
+
+  private func shifted(_ text: ViewBox, originX: Double, originY: Double) -> ViewBox {
+    ViewBox(
+      x: text.x - originX, y: text.y - originY, width: text.width, height: text.height)
+  }
+
+  private func openingRows(for page: ReaderPage) -> Int {
+    guard page.index == 0 else { return 0 }
+    let drop = PageMetrics.at(PageMetrics.openingDrop, points: Double(points))
+    return BaselineGrid.openingRows(drop: drop, pageHeight: pageHeight, rowHeight: rowHeight)
+  }
+
+  private func open(_ index: Int) {
+    guard pages.indices.contains(index) else { return }
+    guard let next = PagePlanner.place(for: pages[index], bookID: bookID) else { return }
+    guard next != place else { return }
+    hideControls()
+    onPlace(next)
+  }
+
   private func turn(by delta: Int) {
-    guard let window = PagePlanner.spread(containing: place, pages: pages) else { return }
-    guard let next = PagePlanner.spread(at: window.index + delta, pages: pages) else { return }
-    guard let nextPlace = PagePlanner.place(for: next.first, bookID: bookID) else { return }
-    onPlace(nextPlace)
+    let next: Int?
+    if style.spreads {
+      next =
+        delta > 0
+        ? PageCatalog.nextSpreadStart(currentPage: pageIndex, pageCount: pages.count)
+        : PageCatalog.previousSpreadStart(currentPage: pageIndex)
+    } else {
+      next =
+        delta > 0
+        ? PageCatalog.nextPage(after: pageIndex, pageCount: pages.count)
+        : PageCatalog.previousPage(before: pageIndex)
+    }
+    guard let next else { return }
+    open(next)
   }
 
   private func toggleControls() {
@@ -136,4 +285,8 @@ struct SpreadReader: View {
     let size = FontSize(points: pointsBinding)
     pointsBinding = direction < 0 ? size.smaller().points : size.larger().points
   }
+}
+
+extension ViewBox {
+  fileprivate var midX: Double { x + width / 2 }
 }
