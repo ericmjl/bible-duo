@@ -12,22 +12,24 @@ struct ReadingView: View {
   }
 
   var body: some View {
-    ScrollView {
-      LazyVStack(alignment: .leading, spacing: 22) {
-        ForEach(book.blocks) { block in
-          BlockText(block: block, points: fontSize.points)
+    // The bar is a sibling of the scroll view. safeAreaInset still let the
+    // last line sit under the bar on iOS 27.2.
+    VStack(spacing: 0) {
+      ScrollView {
+        LazyVStack(alignment: .leading, spacing: 22) {
+          ForEach(book.blocks) { block in
+            BlockText(block: block, points: fontSize.points)
+          }
         }
+        .padding(.horizontal, 22)
+        .padding(.top, 28)
+        .padding(.bottom, 20)
+        .frame(maxWidth: 640, alignment: .leading)
+        .frame(maxWidth: .infinity)
       }
-      .padding(.horizontal, 22)
-      .padding(.top, 28)
-      .padding(.bottom, 12)
-      .frame(maxWidth: 640, alignment: .leading)
-      .frame(maxWidth: .infinity)
-    }
-    .background(.background)
-    .safeAreaInset(edge: .bottom, spacing: 0) {
       FontSizeBar(points: $storedPoints)
     }
+    .background(.background)
   }
 }
 

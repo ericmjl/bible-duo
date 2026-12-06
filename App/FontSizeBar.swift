@@ -2,6 +2,8 @@ import BibleDuoCore
 import SwiftUI
 
 struct FontSizeBar: View {
+  static let reservedHeight: CGFloat = 48
+
   @Binding var points: Int
 
   private var fontSize: FontSize {
@@ -28,6 +30,7 @@ struct FontSizeBar: View {
       .padding(.horizontal, 22)
       .padding(.vertical, 12)
     }
+    .frame(height: Self.reservedHeight)
     .background(.background)
   }
 }
