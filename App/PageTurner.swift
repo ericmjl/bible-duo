@@ -33,7 +33,7 @@ enum PageTurnStyle: Hashable {
     }
   }
 
-  fileprivate var spreads: Bool {
+  var spreads: Bool {
     switch self {
     case .curlSpread, .slideSpread, .slideStacked:
       true
