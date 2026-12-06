@@ -129,7 +129,7 @@ uv run python tools/parse_usfm.py \
   --output-dir text/bundle
 ```
 
-S-001 copies only `text/bundle/books/RUT.json` into the app. `books/PSA.json` stays in the repo so tests can check poetry indents. Commit the other books before the book list (S-003), using the command above with no `--only`.
+The iOS target copies the `text/bundle` folder into the app (folder reference). `catalog.json` and every book JSON under `books/` ship together. The reader opens Ruth by the path in the catalog. Commit the other books before the book list (S-003), using the command above with no `--only`.
 
 The reader for version one lists books whose `section` is `old-testament` or `new-testament`. Deuterocanon JSON may be committed with that full bundle and stay off the list until you ask for it. Preface (`FRT`) and Glossary (`GLO`) stay out of the reader.
 

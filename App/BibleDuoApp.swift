@@ -14,7 +14,7 @@ private struct RootView: View {
   private let book: Book?
 
   init() {
-    book = try? BundledBook.load(resource: "RUT")
+    book = try? BundledBook.load(id: "RUT")
   }
 
   var body: some View {

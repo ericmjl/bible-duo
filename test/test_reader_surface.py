@@ -61,4 +61,6 @@ def test_project_is_an_iphone_app() -> None:
     assert "macOS" not in yml
     assert 'SUPPORTS_MACCATALYST: "NO"' in yml
     assert 'TARGETED_DEVICE_FAMILY: "1"' in yml
-    assert "text/bundle/books/RUT.json" in yml
+    assert "path: text/bundle" in yml
+    assert "buildPhase: resources" in yml
+    assert "type: folder" in yml

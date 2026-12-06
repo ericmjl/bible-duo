@@ -19,9 +19,11 @@ targets:
     platform: iOS
     sources:
       - path: App
-    resources:
-      - path: text/bundle/books/RUT.json
+      # XcodeGen 2.45 drops a target-level `resources:` list (no PBXResourcesBuildPhase).
+      # A folder reference keeps catalog.json and books/ on their relative paths.
+      - path: text/bundle
         buildPhase: resources
+        type: folder
     dependencies:
       - package: BibleDuoCore
         product: BibleDuoCore

@@ -44,7 +44,13 @@ uv run python tools/parse_usfm.py \
   --output-dir text/bundle
 ```
 
-S-001 copies only `text/bundle/books/RUT.json` into the app. `books/PSA.json` stays in the repo so tests can check poetry indents. Commit the other books before S-003, with the command above and no `--only`. The reader then lists `old-testament` and `new-testament`. Deuterocanon files may be committed and stay off that list until you ask. Preface (`FRT`) and Glossary (`GLO`) stay out of the reader.
+The app target copies the whole `text/bundle` folder (a folder reference: `buildPhase: resources`, `type: folder`). XcodeGen 2.45 does not emit a resources phase from a target-level `resources:` list. The folder keeps `catalog.json` and `books/` on their relative paths, so later books are already in the app. The reader still opens Ruth. It finds the book through the catalog. Commit the other books' JSON before S-003, with the command above and no `--only`. The reader then lists `old-testament` and `new-testament`. Deuterocanon files may be committed and stay off that list until you ask. Preface (`FRT`) and Glossary (`GLO`) stay out of the reader.
+
+After a simulator build:
+
+```bash
+uv run python tools/check_app_resources.py /path/to/BibleDuo.app
+```
 
 ## Data model
 
